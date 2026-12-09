@@ -1,0 +1,148 @@
+"""Exercise the compiled provider through Terraform against an isolated HTTPS API."""
+import json
+import os
+import ssl
+import subprocess
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class Agents(BaseHTTPRequestHandler):
+    agent = {}
+    membership = True
+    missing = False
+    listing = {"data": [], "has_more": False}
+    archive_confirmed = True
+
+    def log_message(self, *args):
+        pass
+
+    def reply(self, code, payload=None):
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(payload).encode())
+
+    def authorized(self):
+        if self.headers.get("Authorization") == "Bearer fixture":
+            return True
+        self.reply(401)
+        return False
+
+    def do_GET(self):
+        if not self.authorized():
+            return
+        if self.path == "/v1/agents?org_id=org":
+            return self.reply(200 if self.membership else 403, self.listing)
+        if self.path == "/v1/agents/agent_1" and self.membership and not self.missing:
+            return self.reply(200, self.agent)
+        self.reply(404)
+
+    def do_POST(self):
+        if not self.authorized():
+            return
+        if self.path == "/v1/agents/agent_1/archive":
+            if not self.archive_confirmed:
+                return self.reply(200, {})
+            self.agent["archived_at"] = "2026-12-08T00:00:00Z"
+            return self.reply(200, self.agent)
+        if self.path != "/v1/agents":
+            return self.reply(404)
+        self.agent.update(self.read_body(), id="agent_1",
+                          definition_source="user", version=1)
+        self.reply(201, self.agent)
+
+    def read_body(self):
+        return json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+
+    def do_PATCH(self):
+        if not self.authorized():
+            return
+        if self.path != "/v1/agents/agent_1":
+            return self.reply(404)
+        patch = self.read_body()
+        if patch.pop("version") != self.agent["version"]:
+            return self.reply(409)
+        for key, value in patch.pop("metadata", {}).items():
+            if value:
+                self.agent["metadata"][key] = value
+            else:
+                self.agent["metadata"].pop(key, None)
+        self.agent.update(patch)
+        self.agent["version"] += 1
+        self.reply(200, self.agent)
+
+
+def exercise(work):
+    cert, key = work / "cert.pem", work / "key.pem"
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                    "-keyout", key, "-out", cert, "-subj", "/CN=localhost",
+                    "-addext", "subjectAltName=IP:127.0.0.1", "-days", "1"],
+                   check=True, stderr=subprocess.DEVNULL)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Agents)
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.load_cert_chain(cert, key)
+    server.socket = tls.wrap_socket(server.socket, server_side=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    binary = work / "bin" / "terraform-provider-clusterbase"
+    subprocess.run(["go", "build", "-o", binary, "."], cwd=ROOT, check=True)
+    rc = work / "terraform.rc"
+    rc.write_text('provider_installation {\n dev_overrides {\n'
+                  f'"clusterbase/clusterbase" = "{binary.parent}"\n }}\n}}\n')
+    config = work / "main.tf"
+    base = (ROOT / "examples/agent/main.tf").read_text()
+    config.write_text(base + f'\nprovider "clusterbase" {{ endpoint = "https://127.0.0.1:{server.server_port}" }}\n')
+    env = dict(os.environ, TF_CLI_CONFIG_FILE=str(rc), SSL_CERT_FILE=str(cert),
+               CLUSTERBASE_TOKEN="fixture", TF_VAR_organization_id="org", TF_VAR_model="test")
+
+    def tf(*args, expected=0):
+        run = subprocess.run(["terraform", *args], cwd=work, env=env,
+                             capture_output=True, text=True)
+        assert run.returncode == expected, run.stdout + run.stderr
+        return run.stdout + run.stderr
+
+    tf("validate")
+    tf("apply", "-auto-approve")
+    tf("plan", "-detailed-exitcode")
+    config.write_text("\n".join(line for line in config.read_text().splitlines()
+                                if not line.strip().startswith(("system ", "metadata "))))
+    tf("apply", "-auto-approve")
+    assert Agents.agent["system"] is None and Agents.agent["metadata"] == {}
+    tf("state", "rm", "clusterbase_agent.reviewer")
+    tf("import", "clusterbase_agent.reviewer", "org/agent_1")
+    tf("plan", "-detailed-exitcode")
+    Agents.agent.update(name="outside Terraform", version=3)
+    tf("plan", "-out=change.tfplan", "-detailed-exitcode", expected=2)
+    Agents.agent["version"] += 1
+    assert "since planning" in tf("apply", "change.tfplan", expected=1)
+    tf("apply", "-auto-approve")
+    Agents.membership = False
+    assert "403" in tf("plan", expected=1)
+    Agents.membership = True
+    Agents.agent["managed_source"] = "applied"
+    assert "owning manifest" in tf("plan", expected=1)
+    Agents.agent.pop("managed_source")
+    Agents.missing = True
+    Agents.listing = {"data": [Agents.agent], "has_more": False}
+    assert "still contains" in tf("plan", expected=1)
+    Agents.listing = {}
+    assert "complete organization" in tf("plan", expected=1)
+    Agents.missing = False
+    Agents.archive_confirmed = False
+    assert "confirm archival" in tf("destroy", "-auto-approve", expected=1)
+    assert "clusterbase_agent.reviewer" in tf("state", "list")
+    Agents.archive_confirmed = True
+    tf("destroy", "-auto-approve")
+    assert Agents.agent["archived_at"] and not tf("state", "list").strip()
+    server.shutdown()
+    server.server_close()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        exercise(Path(tmp))
+    print("Terraform agent lifecycle passed")
