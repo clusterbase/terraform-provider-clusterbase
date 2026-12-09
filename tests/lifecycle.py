@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class Agents(BaseHTTPRequestHandler):
     agent = {}
+    deployments = {}
     membership = True
     missing = False
     listing = {"data": [], "has_more": False}
@@ -36,6 +37,8 @@ class Agents(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.authorized():
             return
+        if self.path in self.deployments:
+            return self.reply(200, self.deployments[self.path])
         if self.path == "/v1/agents?org_id=org":
             return self.reply(200 if self.membership else 403, self.listing)
         if self.path == "/v1/agents/agent_1" and self.membership and not self.missing:
@@ -45,6 +48,12 @@ class Agents(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.authorized():
             return
+        if self.path == "/v1/deployments":
+            deployment = self.read_body()
+            pin = deployment.pop("agent")
+            deployment.update(id="test-deployment", agent_id=pin["id"], agent_version=pin["version"])
+            self.deployments["/v1/deployments/test-deployment"] = deployment
+            return self.reply(201, deployment)
         if self.path == "/v1/agents/agent_1/archive":
             if not self.archive_confirmed:
                 return self.reply(200, {})
@@ -62,6 +71,9 @@ class Agents(BaseHTTPRequestHandler):
     def do_PATCH(self):
         if not self.authorized():
             return
+        if self.path in self.deployments:
+            self.deployments[self.path].update(self.read_body())
+            return self.reply(200, self.deployments[self.path])
         if self.path != "/v1/agents/agent_1":
             return self.reply(404)
         patch = self.read_body()
@@ -75,6 +87,14 @@ class Agents(BaseHTTPRequestHandler):
         self.agent.update(patch)
         self.agent["version"] += 1
         self.reply(200, self.agent)
+
+    def do_DELETE(self):
+        if not self.authorized():
+            return
+        if self.deployments.pop(self.path, None) is None:
+            return self.reply(404)
+        self.send_response(204)
+        self.end_headers()
 
 
 def exercise(work):
@@ -138,6 +158,34 @@ def exercise(work):
     Agents.archive_confirmed = True
     tf("destroy", "-auto-approve")
     assert Agents.agent["archived_at"] and not tf("state", "list").strip()
+    # Adopt an existing manifest agent as a read-only deployment input.
+    Agents.agent.pop("archived_at")
+    Agents.agent["managed_source"] = "applied"
+    example = (ROOT / "examples/deployment/main.tf").read_text()
+    lookup = example[example.index('data "clusterbase_agent"'):example.index('resource "clusterbase_deployment"')]
+    deployment = example[example.index('resource "clusterbase_deployment" "existing"'):]
+    config.write_text(config.read_text().split('resource "clusterbase_agent"')[0]
+                      + f'provider "clusterbase" {{ endpoint = "https://127.0.0.1:{server.server_port}" }}\n'
+                      + lookup.replace("var.existing_agent_id", '"agent_1"') + deployment)
+    tf("apply", "-auto-approve")
+    valid = config.read_text()
+    for invalid in ("-1", "4294967296"):
+        config.write_text(valid.replace("data.clusterbase_agent.existing.version", invalid))
+        assert "Invalid agent version" in tf("plan", expected=1)
+    config.write_text(valid.replace("Terraform existing agent", "Renamed")
+                      .replace("Respond with the word ready.", "Say hello."))
+    tf("apply", "-auto-approve")
+    assert Agents.deployments["/v1/deployments/test-deployment"]["name"] == "Renamed"
+    assert Agents.deployments["/v1/deployments/test-deployment"]["kickoff"] == [{"type": "text", "text": "Say hello."}]
+    Agents.agent["version"] += 1
+    tf("plan", "-out=pin.tfplan")
+    plan = json.loads(tf("show", "-json", "pin.tfplan"))
+    changes = next(item for item in plan["resource_changes"] if item["type"] == "clusterbase_deployment")
+    assert changes["change"]["actions"] == ["delete", "create"]
+    tf("apply", "pin.tfplan")
+    tf("plan", "-detailed-exitcode")
+    tf("destroy", "-auto-approve")
+    assert not Agents.deployments and "archived_at" not in Agents.agent
     server.shutdown()
     server.server_close()
 

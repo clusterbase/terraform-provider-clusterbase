@@ -1,6 +1,33 @@
 // Code generated from Agents OpenAPI. DO NOT EDIT.
 package provider
 
+type PinnedAgent struct {
+	ID      string `json:"id"`
+	Version int64  `json:"version"`
+}
+type TextBlock struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+type CreateDeploymentRequest struct {
+	Name    string      `json:"name"`
+	Org     *string     `json:"org_id,omitempty"`
+	Agent   PinnedAgent `json:"agent"`
+	Kickoff []TextBlock `json:"kickoff"`
+}
+type PatchDeploymentRequest struct {
+	Name    *string     `json:"name,omitempty"`
+	Kickoff []TextBlock `json:"kickoff,omitempty"`
+}
+type Deployment struct {
+	ID           string      `json:"id"`
+	Name         string      `json:"name"`
+	Org          *string     `json:"org_id,omitempty"`
+	AgentID      string      `json:"agent_id"`
+	AgentVersion *int64      `json:"agent_version,omitempty"`
+	Managed      *string     `json:"managed_source,omitempty"`
+	Kickoff      []TextBlock `json:"kickoff"`
+}
 type AgentResponse struct {
 	ID       string            `json:"id"`
 	Org      *string           `json:"org_id,omitempty"`

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -34,7 +35,7 @@ func (c *client) request(ctx context.Context, method, path string, body any, out
 		return 0, err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode == 409 {
+	if resp.StatusCode == 409 && method == "PATCH" && strings.HasPrefix(path, "/v1/agents/") {
 		return 409, fmt.Errorf("the agent changed since planning; refresh and review a new plan")
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
