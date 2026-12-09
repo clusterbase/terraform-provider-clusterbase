@@ -1,0 +1,5 @@
+.terraform/
+*.tfstate*
+*.tfplan
+/terraform-provider-clusterbase
+/bin/
