@@ -16,6 +16,10 @@ type client struct{ endpoint, token string }
 var transport = &http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 func (c *client) request(ctx context.Context, method, path string, body any, out any) (int, error) {
+	return c.requestWithKey(ctx, method, path, body, out, "")
+}
+
+func (c *client) requestWithKey(ctx context.Context, method, path string, body any, out any, key string) (int, error) {
 	var buf bytes.Buffer
 	if body != nil {
 		if err := json.NewEncoder(&buf).Encode(body); err != nil {
@@ -27,6 +31,9 @@ func (c *client) request(ctx context.Context, method, path string, body any, out
 		return 0, err
 	}
 	req.Header.Set("Authorization", "Bearer "+c.token)
+	if key != "" {
+		req.Header.Set("Idempotency-Key", key)
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -48,3 +55,5 @@ func (c *client) request(ctx context.Context, method, path string, body any, out
 }
 
 func agentPath(id string) string { return "/v1/agents/" + url.PathEscape(id) }
+
+func deploymentPath(id string) string { return "/v1/deployments/" + url.PathEscape(id) }

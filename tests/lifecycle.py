@@ -20,6 +20,10 @@ class Agents(BaseHTTPRequestHandler):
     archive_confirmed = True
     publish_confirmed = True
     publications = 0
+    run_keys = []
+    valid_run_receipt = True
+    keyed_runs = True
+    run_code = 202
 
     def log_message(self, *args):
         pass
@@ -39,6 +43,9 @@ class Agents(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.authorized():
             return
+        if self.path == "/openapi.json":
+            params = [{"name": "Idempotency-Key", "in": "header"}] if self.keyed_runs else []
+            return self.reply(200, {"paths": {"/v1/deployments/{id}/run": {"post": {"parameters": params}}}})
         if self.path in self.deployments:
             return self.reply(200, self.deployments[self.path])
         if self.path == "/v1/agents?org_id=org":
@@ -50,6 +57,15 @@ class Agents(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.authorized():
             return
+        if self.path == "/v1/deployments/test-deployment/run":
+            key = self.headers.get("Idempotency-Key")
+            if not key:
+                return self.reply(400)
+            self.run_keys.append(key)
+            receipt = dict(id="sesn-one", org_id="org", deployment_id="test-deployment", run_id="run-one")
+            if not self.valid_run_receipt:
+                receipt["org_id"] = "other"
+            return self.reply(self.run_code, receipt)
         if self.path == "/v1/deployments":
             deployment = self.read_body()
             pin = deployment.pop("agent")
@@ -203,6 +219,38 @@ def exercise(work):
                       + f'provider "clusterbase" {{ endpoint = "https://127.0.0.1:{server.server_port}" }}\n'
                       + lookup.replace("var.existing_agent_id", '"agent_1"') + deployment)
     tf("apply", "-auto-approve")
+    invocation = work / "invoke.tf"
+    invoke_hcl = '''action "clusterbase_run_deployment" "qa" {
+  config {
+    organization_id = var.organization_id
+    deployment_id = clusterbase_deployment.existing.id
+    idempotency_key = "occurrence-one"
+  }
+}
+'''
+    def invoke(expected=0):
+        return tf("apply", "-auto-approve", "-invoke=action.clusterbase_run_deployment.qa", expected=expected)
+    invocation.write_text(invoke_hcl)
+    for _ in range(2):
+        output = invoke()
+        assert "run-one" in output and "sesn-one" in output, output
+    assert Agents.run_keys == ["occurrence-one", "occurrence-one"]
+    invocation.write_text(invoke_hcl.replace("var.organization_id", '"other"'))
+    assert "Invalid deployment target" in invoke(expected=1)
+    invocation.write_text(invoke_hcl.replace("occurrence-one", "invalid key"))
+    assert "Invalid invocation" in invoke(expected=1)
+    assert len(Agents.run_keys) == 2
+    invocation.write_text(invoke_hcl)
+    Agents.keyed_runs = False
+    assert "Keyed deployment runs unavailable" in invoke(expected=1)
+    assert len(Agents.run_keys) == 2
+    Agents.keyed_runs = True
+    Agents.run_code = 200
+    assert "Invalid run receipt" in invoke(expected=1)
+    Agents.run_code = 202
+    Agents.valid_run_receipt = False
+    assert "Invalid run receipt" in invoke(expected=1)
+    invocation.unlink()
     valid = config.read_text()
     for invalid in ("-1", "4294967296"):
         config.write_text(valid.replace("data.clusterbase_agent.existing.version", invalid))

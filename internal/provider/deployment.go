@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"math"
-	"net/url"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -57,7 +56,7 @@ func (d *deploymentResource) Configure(_ context.Context, q resource.ConfigureRe
 }
 
 func (s deploymentState) path() string {
-	return "/v1/deployments/" + url.PathEscape(s.ID.ValueString())
+	return deploymentPath(s.ID.ValueString())
 }
 
 func (s deploymentState) blocks() []TextBlock {

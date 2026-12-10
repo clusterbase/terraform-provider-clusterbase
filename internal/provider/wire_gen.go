@@ -44,6 +44,12 @@ type AgentResponse struct {
 type PublishAgentRequest struct {
 	Version int64 `json:"version"`
 }
+type Session struct {
+	ID           string  `json:"id"`
+	DeploymentID *string `json:"deployment_id,omitempty"`
+	Org          *string `json:"org_id,omitempty"`
+	RunID        *string `json:"run_id,omitempty"`
+}
 type CreateAgentRequest struct {
 	Org      *string           `json:"org_id,omitempty"`
 	Name     string            `json:"name"`

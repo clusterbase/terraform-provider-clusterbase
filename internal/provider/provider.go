@@ -2,10 +2,10 @@ package provider
 
 import (
 	"context"
-	"github.com/hashicorp/terraform-plugin-framework/action"
 	"net/url"
 	"os"
 
+	"github.com/hashicorp/terraform-plugin-framework/action"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
@@ -73,5 +73,5 @@ func (*clusterbase) DataSources(context.Context) []func() datasource.DataSource 
 }
 
 func (*clusterbase) Actions(context.Context) []func() action.Action {
-	return []func() action.Action{func() action.Action { return &publishAgentAction{} }}
+	return []func() action.Action{func() action.Action { return &publishAgentAction{} }, func() action.Action { return &runDeploymentAction{} }}
 }

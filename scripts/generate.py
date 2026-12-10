@@ -6,7 +6,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 source = "docs/managed-agents/openapi.json"
-revision = "8f25ae43a2e7c34f62bfa18583c44bc8b75d4541"
+revision = "1836074a53cb099e21560e5c77c603399a0a6cc9"
 parser = argparse.ArgumentParser()
 parser.add_argument("--check", action="store_true")
 parser.add_argument("--agents", type=Path, default=root.parent / "agents")
@@ -26,12 +26,13 @@ fields = {
 
     "AgentResponse": "id org_id definition_source managed_source archived_at name model system version published_version metadata",
     "PublishAgentRequest": "version",
+    "Session": "id deployment_id org_id run_id",
     "CreateAgentRequest": "org_id name model system metadata",
     "AgentPatch": "version name model system metadata",
     "AgentList": "data has_more",
 }
 names = {"id": "ID", "org_id": "Org", "definition_source": "Source",
-         "managed_source": "Managed", "archived_at": "Archived", "has_more": "HasMore", "agent_id": "AgentID", "agent_version": "AgentVersion", "published_version": "PublishedVersion"}
+         "managed_source": "Managed", "archived_at": "Archived", "has_more": "HasMore", "agent_id": "AgentID", "agent_version": "AgentVersion", "published_version": "PublishedVersion", "deployment_id": "DeploymentID", "run_id": "RunID"}
 lines = ["// Code generated from Agents OpenAPI. DO NOT EDIT.", "package provider"]
 for model, selected in fields.items():
     schema = schemas[model]
