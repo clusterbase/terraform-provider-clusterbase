@@ -12,12 +12,14 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
+var version = "dev"
+
 type clusterbase struct{}
 
 func New() provider.Provider { return &clusterbase{} }
 func (*clusterbase) Metadata(_ context.Context, _ provider.MetadataRequest, r *provider.MetadataResponse) {
 	r.TypeName = "clusterbase"
-	r.Version = "dev"
+	r.Version = version
 }
 
 func (*clusterbase) Schema(_ context.Context, _ provider.SchemaRequest, r *provider.SchemaResponse) {

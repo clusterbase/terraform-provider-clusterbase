@@ -1,8 +1,8 @@
 # Clusterbase Terraform provider
 
-Manage organization-owned customer agent definitions with Terraform. The provider source address is `clusterbase/clusterbase`. This development build runs locally.
+Manage organization-owned customer agent definitions with Terraform. The provider source address is `clusterbase/clusterbase`. See the [provider documentation](docs/index.md) for the version constraint and authentication settings.
 
-## Run the example
+## Run a development build
 
 Build the provider into a development directory:
 
@@ -53,7 +53,7 @@ Manifest-managed agents stay under their manifest owner's control. Terraform des
 
 Run `make check` with Go, Terraform, Python 3 and OpenSSL installed. The gate builds the provider, runs Terraform against an isolated HTTPS fixture and verifies create, refresh, edit, import, conflict, access loss, manifest ownership and destroy. Live acceptance requires a reachable Agents service and an authorized credential.
 
-The contract check reads the pinned Agents OpenAPI revision from a sibling `agents` Git checkout. The generated Go types are included for standalone builds.
+The contract check regenerates bindings from the included public schema projection. Maintainers refresh that projection with `python3 scripts/generate.py --agents /path/to/agents`.
 
 ## Deployments
 
@@ -64,3 +64,7 @@ Use `clusterbase_agent` as a data source to read the name and current version of
 Deployment reads return HTTP 404 for both an unknown ID and a different actor. On that response, refresh retains the state and reports the ambiguity. Confirm the actor and remote deletion before removing state manually.
 
 Use Terraform’s `lifecycle { create_before_destroy = true }` when the previous deployment must stay available until the service accepts its replacement.
+
+## Release artifacts
+
+Run `scripts/package-release.sh 0.1.0 /path/to/new-directory` from the repository root to build six platform archives, the protocol manifest, and their SHA-256 checksums. Sign the checksum file with a detached binary OpenPGP signature before publishing. The provider release public key is in [release/signing-key.asc](release/signing-key.asc).

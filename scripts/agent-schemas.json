@@ -1,0 +1,263 @@
+{
+  "AgentList": {
+    "properties": {
+      "data": {
+        "items": {
+          "$ref": "#/components/schemas/AgentResponse"
+        },
+        "type": "array"
+      },
+      "has_more": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "data",
+      "has_more"
+    ]
+  },
+  "AgentPatch": {
+    "properties": {
+      "metadata": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "model": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "name": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "system": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "version": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "version"
+    ]
+  },
+  "AgentResponse": {
+    "properties": {
+      "archived_at": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "definition_source": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "managed_source": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "metadata": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "type": "object"
+      },
+      "model": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "org_id": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "system": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "version": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "definition_source",
+      "id",
+      "metadata",
+      "model",
+      "name",
+      "version"
+    ]
+  },
+  "CreateAgentRequest": {
+    "properties": {
+      "metadata": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "type": "object"
+      },
+      "model": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "org_id": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "system": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "model",
+      "name"
+    ]
+  },
+  "CreateDeploymentRequest": {
+    "properties": {
+      "agent": {
+        "$ref": "#/components/schemas/AgentRef"
+      },
+      "kickoff": {
+        "items": {
+          "$ref": "#/components/schemas/TextBlock"
+        },
+        "type": "array"
+      },
+      "name": {
+        "type": "string"
+      },
+      "org_id": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "agent",
+      "kickoff",
+      "name"
+    ]
+  },
+  "Deployment": {
+    "properties": {
+      "agent_id": {
+        "type": "string"
+      },
+      "agent_version": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "id": {
+        "type": "string"
+      },
+      "kickoff": {
+        "items": {
+          "$ref": "#/components/schemas/TextBlock"
+        },
+        "type": "array"
+      },
+      "managed_source": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "name": {
+        "type": "string"
+      },
+      "org_id": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "agent_id",
+      "id",
+      "kickoff",
+      "name"
+    ]
+  },
+  "PatchDeploymentRequest": {
+    "properties": {
+      "kickoff": {
+        "items": {
+          "$ref": "#/components/schemas/TextBlock"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "name": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": []
+  },
+  "PinnedAgent": {
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "version": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "id",
+      "version"
+    ]
+  },
+  "TextBlock": {
+    "properties": {
+      "text": {
+        "type": "string"
+      },
+      "type": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "text",
+      "type"
+    ]
+  }
+}
