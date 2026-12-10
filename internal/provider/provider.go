@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"github.com/hashicorp/terraform-plugin-framework/action"
 	"net/url"
 	"os"
 
@@ -58,6 +59,7 @@ func (*clusterbase) Configure(ctx context.Context, q provider.ConfigureRequest, 
 		return
 	}
 	api := &client{endpoint: "https://" + u.Host, token: token}
+	r.ActionData = api
 	r.ResourceData = api
 	r.DataSourceData = api
 }
@@ -68,4 +70,8 @@ func (*clusterbase) Resources(context.Context) []func() resource.Resource {
 
 func (*clusterbase) DataSources(context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{func() datasource.DataSource { return &agentLookup{} }}
+}
+
+func (*clusterbase) Actions(context.Context) []func() action.Action {
+	return []func() action.Action{func() action.Action { return &publishAgentAction{} }}
 }

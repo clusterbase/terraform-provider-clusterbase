@@ -64,3 +64,22 @@ Use `clusterbase_agent` as a data source to read the name and current version of
 Deployment reads return HTTP 404 for both an unknown ID and a different actor. On that response, refresh retains the state and reports the ambiguity. Confirm the actor and remote deletion before removing state manually.
 
 Use Terraform’s `lifecycle { create_before_destroy = true }` when the previous deployment must stay available until the service accepts its replacement.
+
+### Publish an agent revision
+
+Terraform 1.14 and later can publish a specific revision with an action. The
+credential needs permission to read and publish the agent. The provider checks
+the organization before publishing and verifies the revision in the API receipt.
+
+```hcl
+action "clusterbase_publish_agent" "reviewer" {
+  config {
+    organization_id = var.organization_id
+    agent_id        = clusterbase_agent.reviewer.id
+    version         = clusterbase_agent.reviewer.version
+  }
+}
+```
+
+After creating the agent, invoke the action with
+`terraform apply -invoke=action.clusterbase_publish_agent.reviewer`.

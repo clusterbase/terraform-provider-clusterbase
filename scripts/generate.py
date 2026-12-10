@@ -24,13 +24,14 @@ fields = {
     "PatchDeploymentRequest": "name kickoff",
     "Deployment": "id name org_id agent_id agent_version managed_source kickoff",
 
-    "AgentResponse": "id org_id definition_source managed_source archived_at name model system version metadata",
+    "AgentResponse": "id org_id definition_source managed_source archived_at name model system version published_version metadata",
+    "PublishAgentRequest": "version",
     "CreateAgentRequest": "org_id name model system metadata",
     "AgentPatch": "version name model system metadata",
     "AgentList": "data has_more",
 }
 names = {"id": "ID", "org_id": "Org", "definition_source": "Source",
-         "managed_source": "Managed", "archived_at": "Archived", "has_more": "HasMore", "agent_id": "AgentID", "agent_version": "AgentVersion"}
+         "managed_source": "Managed", "archived_at": "Archived", "has_more": "HasMore", "agent_id": "AgentID", "agent_version": "AgentVersion", "published_version": "PublishedVersion"}
 lines = ["// Code generated from Agents OpenAPI. DO NOT EDIT.", "package provider"]
 for model, selected in fields.items():
     schema = schemas[model]

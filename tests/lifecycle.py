@@ -18,6 +18,8 @@ class Agents(BaseHTTPRequestHandler):
     missing = False
     listing = {"data": [], "has_more": False}
     archive_confirmed = True
+    publish_confirmed = True
+    publications = 0
 
     def log_message(self, *args):
         pass
@@ -54,6 +56,15 @@ class Agents(BaseHTTPRequestHandler):
             deployment.update(id="test-deployment", agent_id=pin["id"], agent_version=pin["version"])
             self.deployments["/v1/deployments/test-deployment"] = deployment
             return self.reply(201, deployment)
+        if self.path == "/v1/agents/agent_1/publish":
+            type(self).publications += 1
+            revision = self.read_body()["version"]
+            if not self.publish_confirmed:
+                return self.reply(200, dict(self.agent, published_version=revision + 1))
+            if revision < 1 or revision > self.agent["version"]:
+                return self.reply(404)
+            self.agent["published_version"] = revision
+            return self.reply(200, self.agent)
         if self.path == "/v1/agents/agent_1/archive":
             if not self.archive_confirmed:
                 return self.reply(200, {})
@@ -127,6 +138,30 @@ def exercise(work):
 
     tf("validate")
     tf("apply", "-auto-approve")
+    publish_config = work / "publish.tf"
+    publish_config.write_text('''action "clusterbase_publish_agent" "reviewer" {
+  config {
+    organization_id = var.organization_id
+    agent_id = clusterbase_agent.reviewer.id
+    version = clusterbase_agent.reviewer.version
+  }
+}
+''')
+    tf("apply", "-auto-approve", "-invoke=action.clusterbase_publish_agent.reviewer")
+    assert Agents.agent["published_version"] == Agents.agent["version"]
+    Agents.agent["version"] = 2
+    action_hcl = publish_config.read_text().replace("clusterbase_agent.reviewer.version", "1")
+    publish_config.write_text(action_hcl)
+    tf("apply", "-auto-approve", "-invoke=action.clusterbase_publish_agent.reviewer")
+    assert Agents.agent["published_version"] == 1 and Agents.agent["version"] == 2
+    publish_config.write_text(action_hcl.replace("var.organization_id", '"wrong-org"'))
+    assert "Invalid publication target" in tf("apply", "-auto-approve", "-invoke=action.clusterbase_publish_agent.reviewer", expected=1)
+    assert Agents.publications == 2
+    publish_config.write_text(action_hcl)
+    Agents.publish_confirmed = False
+    assert "Invalid publication receipt" in tf("apply", "-auto-approve", "-invoke=action.clusterbase_publish_agent.reviewer", expected=1)
+    Agents.publish_confirmed = True
+    publish_config.unlink()
     tf("plan", "-detailed-exitcode")
     config.write_text("\n".join(line for line in config.read_text().splitlines()
                                 if not line.strip().startswith(("system ", "metadata "))))

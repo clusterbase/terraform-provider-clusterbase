@@ -29,16 +29,20 @@ type Deployment struct {
 	Kickoff      []TextBlock `json:"kickoff"`
 }
 type AgentResponse struct {
-	ID       string            `json:"id"`
-	Org      *string           `json:"org_id,omitempty"`
-	Source   string            `json:"definition_source"`
-	Managed  *string           `json:"managed_source,omitempty"`
-	Archived *string           `json:"archived_at,omitempty"`
-	Name     string            `json:"name"`
-	Model    string            `json:"model"`
-	System   *string           `json:"system,omitempty"`
-	Version  int64             `json:"version"`
-	Metadata map[string]string `json:"metadata"`
+	ID               string            `json:"id"`
+	Org              *string           `json:"org_id,omitempty"`
+	Source           string            `json:"definition_source"`
+	Managed          *string           `json:"managed_source,omitempty"`
+	Archived         *string           `json:"archived_at,omitempty"`
+	Name             string            `json:"name"`
+	Model            string            `json:"model"`
+	System           *string           `json:"system,omitempty"`
+	Version          int64             `json:"version"`
+	PublishedVersion *int64            `json:"published_version,omitempty"`
+	Metadata         map[string]string `json:"metadata"`
+}
+type PublishAgentRequest struct {
+	Version int64 `json:"version"`
 }
 type CreateAgentRequest struct {
 	Org      *string           `json:"org_id,omitempty"`
