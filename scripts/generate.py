@@ -9,14 +9,9 @@ source = "docs/managed-agents/openapi.json"
 revision = "8f25ae43a2e7c34f62bfa18583c44bc8b75d4541"
 parser = argparse.ArgumentParser()
 parser.add_argument("--check", action="store_true")
-parser.add_argument("--agents", type=Path, default=root.parent / "agents")
+parser.add_argument("--agents", type=Path, help="Refresh the public schema projection from the pinned service checkout")
 args = parser.parse_args()
-schemas = json.loads(subprocess.check_output(
-    ["git", "-C", args.agents, "show", f"{revision}:{source}"]
-))["components"]["schemas"]
-
-schemas["PinnedAgent"] = next(v for v in schemas["AgentRef"]["oneOf"] if v["type"] == "object")
-schemas["TextBlock"] = next(v for v in schemas["TextBlock"]["oneOf"] if v["properties"]["type"]["enum"] == ["text"])
+snapshot = root / "scripts" / "agent-schemas.json"
 fields = {
     "PinnedAgent": "id version",
     "TextBlock": "type text",
@@ -29,6 +24,30 @@ fields = {
     "AgentPatch": "version name model system metadata",
     "AgentList": "data has_more",
 }
+if args.agents:
+    schemas = json.loads(subprocess.check_output(
+        ["git", "-C", args.agents, "show", f"{revision}:{source}"]
+    ))["components"]["schemas"]
+
+    schemas["PinnedAgent"] = next(v for v in schemas["AgentRef"]["oneOf"] if v["type"] == "object")
+    schemas["TextBlock"] = next(v for v in schemas["TextBlock"]["oneOf"] if v["properties"]["type"]["enum"] == ["text"])
+    # Keep only fields consumed by this provider.
+    projected = {}
+    for model, selected in fields.items():
+        props = {}
+        for key in selected.split():
+            prop = schemas[model]["properties"][key]
+            if prop.get("$ref", "").endswith("/AgentDefinitionSource"):
+                prop = schemas["AgentDefinitionSource"]
+            props[key] = {k: v for k, v in prop.items() if k in ("type", "$ref", "items", "additionalProperties")}
+        projected[model] = {"required": sorted(set(selected.split()) & set(schemas[model].get("required", []))), "properties": props}
+    content = json.dumps(projected, indent=2, sort_keys=True) + "\n"
+    if args.check:
+        if snapshot.read_text() != content:
+            raise SystemExit("Public schema projection differs from the pinned service contract")
+    else:
+        snapshot.write_text(content)
+schemas = json.loads(snapshot.read_text())
 names = {"id": "ID", "org_id": "Org", "definition_source": "Source",
          "managed_source": "Managed", "archived_at": "Archived", "has_more": "HasMore", "agent_id": "AgentID", "agent_version": "AgentVersion"}
 lines = ["// Code generated from Agents OpenAPI. DO NOT EDIT.", "package provider"]
