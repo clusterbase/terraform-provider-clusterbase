@@ -57,11 +57,15 @@ func (*clusterbase) Configure(ctx context.Context, q provider.ConfigureRequest, 
 		r.Diagnostics.AddError("Invalid endpoint", "Use an HTTPS origin with no path, credentials, query, or fragment.")
 		return
 	}
-	r.ResourceData = &client{endpoint: "https://" + u.Host, token: token}
+	api := &client{endpoint: "https://" + u.Host, token: token}
+	r.ResourceData = api
+	r.DataSourceData = api
 }
 
 func (*clusterbase) Resources(context.Context) []func() resource.Resource {
-	return []func() resource.Resource{func() resource.Resource { return &agentResource{} }}
+	return []func() resource.Resource{func() resource.Resource { return &agentResource{} }, func() resource.Resource { return &deploymentResource{} }}
 }
 
-func (*clusterbase) DataSources(context.Context) []func() datasource.DataSource { return nil }
+func (*clusterbase) DataSources(context.Context) []func() datasource.DataSource {
+	return []func() datasource.DataSource{func() datasource.DataSource { return &agentLookup{} }}
+}

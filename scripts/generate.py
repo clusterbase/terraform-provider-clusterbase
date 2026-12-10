@@ -15,20 +15,31 @@ schemas = json.loads(subprocess.check_output(
     ["git", "-C", args.agents, "show", f"{revision}:{source}"]
 ))["components"]["schemas"]
 
+schemas["PinnedAgent"] = next(v for v in schemas["AgentRef"]["oneOf"] if v["type"] == "object")
+schemas["TextBlock"] = next(v for v in schemas["TextBlock"]["oneOf"] if v["properties"]["type"]["enum"] == ["text"])
 fields = {
+    "PinnedAgent": "id version",
+    "TextBlock": "type text",
+    "CreateDeploymentRequest": "name org_id agent kickoff",
+    "PatchDeploymentRequest": "name kickoff",
+    "Deployment": "id name org_id agent_id agent_version managed_source kickoff",
+
     "AgentResponse": "id org_id definition_source managed_source archived_at name model system version metadata",
     "CreateAgentRequest": "org_id name model system metadata",
     "AgentPatch": "version name model system metadata",
     "AgentList": "data has_more",
 }
 names = {"id": "ID", "org_id": "Org", "definition_source": "Source",
-         "managed_source": "Managed", "archived_at": "Archived", "has_more": "HasMore"}
+         "managed_source": "Managed", "archived_at": "Archived", "has_more": "HasMore", "agent_id": "AgentID", "agent_version": "AgentVersion"}
 lines = ["// Code generated from Agents OpenAPI. DO NOT EDIT.", "package provider"]
 for model, selected in fields.items():
     schema = schemas[model]
     lines.append(f"type {model} struct {{")
     for key in selected.split():
         prop = schema["properties"][key]
+        if prop.get("$ref") == "#/components/schemas/AgentRef":
+            lines.append('Agent PinnedAgent `json:"agent"`')
+            continue
         if "$ref" in prop:
             prop = schemas[prop["$ref"].split("/")[-1]]
         kind = prop["type"]
@@ -42,7 +53,7 @@ for model, selected in fields.items():
         else:
             typ = {"string": "string", "integer": "int64", "boolean": "bool"}[kind]
         optional = key not in schema.get("required", [])
-        if optional and kind != "object":
+        if optional and kind not in ("object", "array"):
             typ = "*" + typ
         if model == "AgentPatch" and key == "system":
             typ = "**string"  # omitted, explicit null, or a string

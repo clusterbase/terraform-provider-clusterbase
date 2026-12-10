@@ -54,3 +54,13 @@ Manifest-managed agents stay under their manifest owner's control. Terraform des
 Run `make check` with Go, Terraform, Python 3 and OpenSSL installed. The gate builds the provider, runs Terraform against an isolated HTTPS fixture and verifies create, refresh, edit, import, conflict, access loss, manifest ownership and destroy. Live acceptance requires a reachable Agents service and an authorized credential.
 
 The contract check reads the pinned Agents OpenAPI revision from a sibling `agents` Git checkout. The generated Go types are included for standalone builds.
+
+## Deployments
+
+The [deployment example](examples/deployment/main.tf) pins one deployment to a Terraform-managed agent and a second to an existing agent by ID. A user bearer for the same actor is required across deployment operations. Organization API keys can read agent definitions but the deployment API requires a user bearer.
+
+Use `clusterbase_agent` as a data source to read the name and current version of an active agent, including a manifest-managed definition. A `clusterbase_deployment` manages a name, one text kickoff, organization, and explicit agent pin. Editing the name or kickoff updates the deployment in place. A change to the organization, agent ID, or version replaces it. For the tested actor-owned agent, a pinned revision could run immediately after editing, without a publish step. Applying Terraform creates configuration; execution is a separate Agents API operation.
+
+Deployment reads return HTTP 404 for both an unknown ID and a different actor. On that response, refresh retains the state and reports the ambiguity. Confirm the actor and remote deletion before removing state manually.
+
+Use Terraform’s `lifecycle { create_before_destroy = true }` when the previous deployment must stay available until the service accepts its replacement.
